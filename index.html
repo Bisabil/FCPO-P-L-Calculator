@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FCPO P&L Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#05080f;
+  --surface:#0c1118;
+  --surface2:#111920;
+  --surface3:#182030;
+  --border:rgba(255,255,255,0.06);
+  --border2:rgba(255,255,255,0.11);
+  --text:#dde6f0;
+  --muted:#4a5a6e;
+  --muted2:#7a8fa8;
+  --green:#05d67c;
+  --green2:rgba(5,214,124,0.12);
+  --green3:rgba(5,214,124,0.06);
+  --red:#f73859;
+  --red2:rgba(247,56,89,0.12);
+  --red3:rgba(247,56,89,0.06);
+  --amber:#ffb830;
+  --amber2:rgba(255,184,48,0.12);
+  --blue:#3d9bff;
+  --blue2:rgba(61,155,255,0.12);
+  --mono:'IBM Plex Mono',monospace;
+  --sans:'Manrope',sans-serif;
+  --r:14px;
+  --r-sm:10px;
+}
+
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--sans);
+  min-height:100vh;
+  padding:0;
+}
+
+/* Noise texture overlay */
+body::after{
+  content:'';
+  position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  background-size:200px 200px;
+  pointer-events:none;z-index:9999;opacity:0.4;
+}
+
+.page{max-width:860px;margin:0 auto;padding:36px 20px 60px}
+
+/* Header */
+.header{margin-bottom:40px;padding-bottom:28px;border-bottom:1px solid var(--border)}
+.header-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:10px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-icon{
+  width:36px;height:36px;background:var(--green);
+  border-radius:8px;display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:11px;font-weight:700;color:#000;letter-spacing:-0.5px;
+}
+.brand-name{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--text);letter-spacing:0.03em}
+.brand-sub{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:0.06em;margin-top:1px}
+.header-badge{
+  font-family:var(--mono);font-size:10px;color:var(--muted2);
+  border:1px solid var(--border2);border-radius:20px;padding:4px 12px;
+  display:flex;align-items:center;gap:6px;
+}
+.dot-live{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+
+.title{font-size:clamp(26px,5vw,38px);font-weight:800;letter-spacing:-1.5px;line-height:1.1}
+.title .accent{color:var(--green)}
+.title-sub{font-size:13px;color:var(--muted2);margin-top:6px;font-weight:500}
+
+/* Section label */
+.section-label{
+  font-family:var(--mono);font-size:10px;text-transform:uppercase;
+  letter-spacing:0.12em;color:var(--muted);margin-bottom:14px;
+  display:flex;align-items:center;gap:8px;
+}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* Card */
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:24px;margin-bottom:20px;
+  position:relative;overflow:hidden;
+  animation:fadeUp 0.4s ease both;
+}
+.card:nth-child(2){animation-delay:.07s}
+.card:nth-child(3){animation-delay:.13s}
+.card:nth-child(4){animation-delay:.18s}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+/* Input grid */
+.input-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(180px,1fr));
+  gap:16px;
+  margin-bottom:20px;
+}
+
+.field{display:flex;flex-direction:column;gap:6px}
+.field-label{
+  font-family:var(--mono);font-size:10px;text-transform:uppercase;
+  letter-spacing:0.08em;color:var(--muted2);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.field-hint{font-size:10px;color:var(--muted);font-family:var(--mono);font-style:normal;text-transform:none;letter-spacing:0}
+
+.input-wrap{position:relative;display:flex;align-items:center}
+.input-prefix,.input-suffix{
+  position:absolute;font-family:var(--mono);font-size:12px;font-weight:600;
+  color:var(--muted2);pointer-events:none;
+}
+.input-prefix{left:12px}
+.input-suffix{right:12px}
+
+input[type=number],select{
+  width:100%;background:var(--surface2);
+  border:1px solid var(--border2);border-radius:var(--r-sm);
+  color:var(--text);font-family:var(--mono);font-size:14px;font-weight:600;
+  padding:11px 14px;outline:none;
+  transition:border-color .2s,box-shadow .2s;
+  -moz-appearance:textfield;
+}
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
+
+input[type=number]:focus,select:focus{
+  border-color:rgba(5,214,124,0.4);
+  box-shadow:0 0 0 3px rgba(5,214,124,0.08);
+}
+.has-prefix input{padding-left:32px}
+.has-suffix input{padding-right:40px}
+
+select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%234a5a6e' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+
+/* Direction toggle */
+.direction-toggle{display:grid;grid-template-columns:1fr 1fr;gap:0;border-radius:var(--r-sm);overflow:hidden;border:1px solid var(--border2)}
+.dir-btn{
+  padding:11px 8px;text-align:center;font-family:var(--mono);font-size:13px;font-weight:700;
+  cursor:pointer;transition:all .2s;background:var(--surface2);color:var(--muted2);border:none;
+}
+.dir-btn.active-long{background:var(--green2);color:var(--green)}
+.dir-btn.active-short{background:var(--red2);color:var(--red)}
+.dir-btn:hover:not(.active-long):not(.active-short){background:var(--surface3);color:var(--text)}
+
+/* Calculate button */
+.calc-btn{
+  width:100%;padding:15px;border-radius:var(--r-sm);border:none;
+  font-family:var(--mono);font-size:13px;font-weight:700;letter-spacing:0.06em;
+  text-transform:uppercase;cursor:pointer;
+  background:var(--green);color:#000;
+  transition:transform .15s,box-shadow .15s;
+  margin-top:4px;
+}
+.calc-btn:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(5,214,124,0.25)}
+.calc-btn:active{transform:translateY(0)}
+
+/* Results */
+.result-hero{
+  border-radius:var(--r);padding:24px 28px;
+  margin-bottom:20px;text-align:center;
+  border:1px solid;position:relative;overflow:hidden;
+  transition:all .4s;
+}
+.result-hero.profit{background:var(--green3);border-color:rgba(5,214,124,0.2)}
+.result-hero.loss{background:var(--red3);border-color:rgba(247,56,89,0.2)}
+.result-hero.neutral{background:var(--surface2);border-color:var(--border)}
+
+.result-hero::before{
+  content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;
+  background:radial-gradient(circle at center,currentColor 0%,transparent 60%);
+  opacity:0.03;pointer-events:none;
+}
+.result-hero.profit::before{color:var(--green)}
+.result-hero.loss::before{color:var(--red)}
+
+.result-label{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted2);margin-bottom:8px}
+.result-main{font-family:var(--mono);font-size:clamp(36px,8vw,52px);font-weight:700;line-height:1;letter-spacing:-1px;margin-bottom:6px;transition:color .3s}
+.result-hero.profit .result-main{color:var(--green)}
+.result-hero.loss .result-main{color:var(--red)}
+.result-hero.neutral .result-main{color:var(--muted2)}
+.result-sub{font-family:var(--mono);font-size:12px;color:var(--muted2)}
+
+/* Breakdown grid */
+.breakdown-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
+  gap:12px;margin-bottom:20px;
+}
+.bk-card{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--r-sm);padding:14px 16px;
+}
+.bk-label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:6px}
+.bk-value{font-family:var(--mono);font-size:16px;font-weight:700;color:var(--text)}
+.bk-value.pos{color:var(--green)}
+.bk-value.neg{color:var(--red)}
+.bk-value.neu{color:var(--amber)}
+
+/* Trade log */
+.log-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.clear-btn{
+  font-family:var(--mono);font-size:10px;color:var(--muted);background:none;
+  border:1px solid var(--border);border-radius:6px;padding:4px 10px;cursor:pointer;
+  transition:all .2s;
+}
+.clear-btn:hover{border-color:var(--red);color:var(--red)}
+
+.log-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px}
+.log-table thead tr{border-bottom:1px solid var(--border)}
+.log-table th{
+  text-align:left;padding:8px 10px;
+  font-size:9px;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);font-weight:600;
+}
+.log-table td{padding:10px 10px;border-bottom:1px solid var(--border);color:var(--muted2)}
+.log-table tbody tr:last-child td{border-bottom:none}
+.log-table tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.log-table .t-dir-long{color:var(--green);font-weight:700}
+.log-table .t-dir-short{color:var(--red);font-weight:700}
+.log-table .t-pnl-pos{color:var(--green);font-weight:700}
+.log-table .t-pnl-neg{color:var(--red);font-weight:700}
+.log-table .t-del-btn{
+  background:none;border:none;cursor:pointer;color:var(--muted);
+  font-size:14px;padding:0 4px;transition:color .15s;
+}
+.log-table .t-del-btn:hover{color:var(--red)}
+
+.empty-state{
+  text-align:center;padding:32px;color:var(--muted);
+  font-family:var(--mono);font-size:12px;
+}
+
+/* Summary bar */
+.summary-bar{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));
+  gap:12px;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--r);padding:20px 24px;
+  margin-top:20px;
+}
+.sum-item{text-align:center}
+.sum-label{font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:6px}
+.sum-value{font-family:var(--mono);font-size:15px;font-weight:700}
+
+/* Info strip */
+.info-strip{
+  display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;
+}
+.info-pill{
+  font-family:var(--mono);font-size:10px;color:var(--muted2);
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:20px;padding:5px 12px;
+  display:flex;align-items:center;gap:5px;
+}
+.info-pill span{color:var(--text);font-weight:600}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* Footer */
+footer{
+  text-align:center;padding-top:32px;border-top:1px solid var(--border);
+  font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.8;
+}
+
+@media(max-width:500px){
+  .input-grid{grid-template-columns:1fr 1fr}
+  .breakdown-grid{grid-template-columns:1fr 1fr}
+  .summary-bar{grid-template-columns:1fr 1fr}
+  .log-table th:nth-child(4),.log-table td:nth-child(4){display:none}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-top">
+      <div class="brand">
+        <div class="brand-icon">FCO</div>
+        <div>
+          <div class="brand-name">FCPO Calculator</div>
+          <div class="brand-sub">Bursa Malaysia Derivatives</div>
+        </div>
+      </div>
+      <div class="header-badge">
+        <span class="dot-live"></span>
+        Live P&amp;L
+      </div>
+    </div>
+    <h1 class="title">Profit &amp; Loss <span class="accent">Calculator</span></h1>
+    <p class="title-sub">Crude Palm Oil Futures · 25 MT per contract · RM 25 per tick</p>
+  </header>
+
+  <!-- Input card -->
+  <div class="card">
+    <div class="section-label">Trade entry</div>
+
+    <div class="input-grid">
+
+      <div class="field">
+        <div class="field-label">Direction</div>
+        <div class="direction-toggle">
+          <button class="dir-btn active-long" id="btn-long" onclick="setDirection('long')">▲ LONG</button>
+          <button class="dir-btn" id="btn-short" onclick="setDirection('short')">▼ SHORT</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Entry price <span class="field-hint">RM/MT</span></div>
+        <div class="input-wrap has-prefix">
+          <span class="input-prefix">RM</span>
+          <input type="number" id="entry-price" value="4647" min="1" step="1" placeholder="4647" oninput="liveCalc()"/>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Exit price <span class="field-hint">RM/MT</span></div>
+        <div class="input-wrap has-prefix">
+          <span class="input-prefix">RM</span>
+          <input type="number" id="exit-price" value="4680" min="1" step="1" placeholder="4680" oninput="liveCalc()"/>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Contracts <span class="field-hint">lots</span></div>
+        <div class="input-wrap">
+          <input type="number" id="contracts" value="1" min="1" max="999" step="1" oninput="liveCalc()"/>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Brokerage fee <span class="field-hint">per contract RT</span></div>
+        <div class="input-wrap has-prefix">
+          <span class="input-prefix">RM</span>
+          <input type="number" id="brokerage" value="80" min="0" step="1" oninput="liveCalc()"/>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">My capital <span class="field-hint">RM</span></div>
+        <div class="input-wrap has-prefix">
+          <span class="input-prefix">RM</span>
+          <input type="number" id="capital" value="5000" min="1" step="100" oninput="liveCalc()"/>
+        </div>
+      </div>
+
+    </div>
+
+    <button class="calc-btn" onclick="addToLog()">+ Add to Trade Log</button>
+  </div>
+
+  <!-- Result card -->
+  <div class="card">
+    <div class="section-label">Result</div>
+
+    <div class="result-hero neutral" id="result-hero">
+      <div class="result-label" id="result-label">Net Profit / Loss</div>
+      <div class="result-main" id="result-main">RM 0</div>
+      <div class="result-sub" id="result-sub">Enter trade details above</div>
+    </div>
+
+    <div class="breakdown-grid">
+      <div class="bk-card">
+        <div class="bk-label">Tick movement</div>
+        <div class="bk-value neu" id="bk-ticks">0 ticks</div>
+      </div>
+      <div class="bk-card">
+        <div class="bk-label">Gross P&amp;L</div>
+        <div class="bk-value" id="bk-gross">RM 0</div>
+      </div>
+      <div class="bk-card">
+        <div class="bk-label">Total brokerage</div>
+        <div class="bk-value neg" id="bk-fee">- RM 0</div>
+      </div>
+      <div class="bk-card">
+        <div class="bk-label">Net P&amp;L</div>
+        <div class="bk-value" id="bk-net">RM 0</div>
+      </div>
+      <div class="bk-card">
+        <div class="bk-label">Return on capital</div>
+        <div class="bk-value" id="bk-roc">0.00%</div>
+      </div>
+      <div class="bk-card">
+        <div class="bk-label">Per contract</div>
+        <div class="bk-value" id="bk-per">RM 0</div>
+      </div>
+    </div>
+
+    <div class="info-strip">
+      <div class="info-pill">Contract size: <span>25 MT</span></div>
+      <div class="info-pill">Tick size: <span>RM 1/MT</span></div>
+      <div class="info-pill">Tick value: <span>RM 25</span></div>
+      <div class="info-pill" id="info-margin">Intraday margin: <span>RM 3,000/lot</span></div>
+    </div>
+  </div>
+
+  <!-- Trade log -->
+  <div class="card">
+    <div class="log-header">
+      <div class="section-label" style="margin-bottom:0">Trade log</div>
+      <button class="clear-btn" onclick="clearLog()">Clear all</button>
+    </div>
+
+    <div id="log-container">
+      <div class="empty-state" id="empty-state">No trades logged yet. Add a trade above.</div>
+      <table class="log-table" id="log-table" style="display:none">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Dir</th>
+            <th>Entry</th>
+            <th>Exit</th>
+            <th>Lots</th>
+            <th>Ticks</th>
+            <th>Net P&amp;L</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="log-body"></tbody>
+      </table>
+    </div>
+
+    <div class="summary-bar" id="summary-bar" style="display:none">
+      <div class="sum-item">
+        <div class="sum-label">Total trades</div>
+        <div class="sum-value" id="sum-trades" style="color:var(--text)">0</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-label">Wins</div>
+        <div class="sum-value" id="sum-wins" style="color:var(--green)">0</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-label">Losses</div>
+        <div class="sum-value" id="sum-losses" style="color:var(--red)">0</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-label">Win rate</div>
+        <div class="sum-value" id="sum-wr" style="color:var(--amber)">0%</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-label">Total net P&amp;L</div>
+        <div class="sum-value" id="sum-pnl">RM 0</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-label">Total return</div>
+        <div class="sum-value" id="sum-roc">0%</div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    FCPO P&amp;L Calculator · For educational purposes only · Not financial advice<br>
+    Bursa Malaysia Derivatives · Crude Palm Oil Futures
+  </footer>
+
+</div>
+
+<script>
+let direction = 'long';
+let trades = [];
+let tradeCounter = 0;
+
+function setDirection(dir) {
+  direction = dir;
+  const longBtn = document.getElementById('btn-long');
+  const shortBtn = document.getElementById('btn-short');
+  longBtn.className = 'dir-btn' + (dir === 'long' ? ' active-long' : '');
+  shortBtn.className = 'dir-btn' + (dir === 'short' ? ' active-short' : '');
+  liveCalc();
+}
+
+function getValues() {
+  const entry = parseFloat(document.getElementById('entry-price').value) || 0;
+  const exit  = parseFloat(document.getElementById('exit-price').value) || 0;
+  const lots  = parseInt(document.getElementById('contracts').value) || 1;
+  const fee   = parseFloat(document.getElementById('brokerage').value) || 0;
+  const cap   = parseFloat(document.getElementById('capital').value) || 5000;
+  return { entry, exit, lots, fee, cap };
+}
+
+function calcPnL(entry, exit, lots, fee, dir) {
+  const tickMove = dir === 'long' ? (exit - entry) : (entry - exit);
+  const gross = tickMove * 25 * lots;
+  const totalFee = fee * lots;
+  const net = gross - totalFee;
+  return { tickMove, gross, totalFee, net };
+}
+
+function fmt(val, prefix='RM ') {
+  const abs = Math.abs(val).toLocaleString('en-MY', {minimumFractionDigits:2, maximumFractionDigits:2});
+  if (val > 0) return '+' + prefix + abs;
+  if (val < 0) return '−' + prefix + abs;
+  return prefix + abs;
+}
+
+function fmtPlain(val, prefix='RM ') {
+  const abs = Math.abs(val).toLocaleString('en-MY', {minimumFractionDigits:2, maximumFractionDigits:2});
+  if (val >= 0) return prefix + abs;
+  return '−' + prefix + abs;
+}
+
+function liveCalc() {
+  const { entry, exit, lots, fee, cap } = getValues();
+  if (!entry || !exit) return;
+
+  const { tickMove, gross, totalFee, net } = calcPnL(entry, exit, lots, fee, direction);
+  const roc = cap > 0 ? (net / cap) * 100 : 0;
+  const perContract = lots > 0 ? net / lots : 0;
+
+  // Hero
+  const hero = document.getElementById('result-hero');
+  const mainEl = document.getElementById('result-main');
+  const subEl = document.getElementById('result-sub');
+  const labelEl = document.getElementById('result-label');
+
+  if (net > 0) {
+    hero.className = 'result-hero profit';
+    labelEl.textContent = '🟢 Net Profit';
+  } else if (net < 0) {
+    hero.className = 'result-hero loss';
+    labelEl.textContent = '🔴 Net Loss';
+  } else {
+    hero.className = 'result-hero neutral';
+    labelEl.textContent = 'Net P&L';
+  }
+
+  mainEl.textContent = fmt(net);
+  subEl.textContent = (net >= 0 ? '+' : '') + roc.toFixed(2) + '% return on capital  ·  ' + lots + ' contract' + (lots > 1 ? 's' : '');
+
+  // Breakdown
+  const ticksEl = document.getElementById('bk-ticks');
+  ticksEl.textContent = (tickMove >= 0 ? '+' : '') + tickMove + ' ticks';
+  ticksEl.className = 'bk-value ' + (tickMove > 0 ? 'pos' : tickMove < 0 ? 'neg' : 'neu');
+
+  const grossEl = document.getElementById('bk-gross');
+  grossEl.textContent = fmt(gross);
+  grossEl.className = 'bk-value ' + (gross > 0 ? 'pos' : gross < 0 ? 'neg' : '');
+
+  document.getElementById('bk-fee').textContent = '− RM ' + totalFee.toLocaleString('en-MY', {minimumFractionDigits:2});
+
+  const netEl = document.getElementById('bk-net');
+  netEl.textContent = fmt(net);
+  netEl.className = 'bk-value ' + (net > 0 ? 'pos' : net < 0 ? 'neg' : '');
+
+  const rocEl = document.getElementById('bk-roc');
+  rocEl.textContent = (roc >= 0 ? '+' : '') + roc.toFixed(2) + '%';
+  rocEl.className = 'bk-value ' + (roc > 0 ? 'pos' : roc < 0 ? 'neg' : 'neu');
+
+  const perEl = document.getElementById('bk-per');
+  perEl.textContent = fmt(perContract);
+  perEl.className = 'bk-value ' + (perContract > 0 ? 'pos' : perContract < 0 ? 'neg' : '');
+}
+
+function addToLog() {
+  const { entry, exit, lots, fee, cap } = getValues();
+  if (!entry || !exit || entry <= 0 || exit <= 0) {
+    alert('Please enter valid entry and exit prices.');
+    return;
+  }
+
+  const { tickMove, gross, totalFee, net } = calcPnL(entry, exit, lots, fee, direction);
+  tradeCounter++;
+
+  trades.push({ id: tradeCounter, dir: direction, entry, exit, lots, tickMove, gross, totalFee, net, cap });
+  renderLog();
+  liveCalc();
+}
+
+function removeTrade(id) {
+  trades = trades.filter(t => t.id !== id);
+  renderLog();
+}
+
+function clearLog() {
+  if (trades.length === 0) return;
+  if (confirm('Clear all trades from the log?')) {
+    trades = [];
+    tradeCounter = 0;
+    renderLog();
+  }
+}
+
+function renderLog() {
+  const empty = document.getElementById('empty-state');
+  const table = document.getElementById('log-table');
+  const body  = document.getElementById('log-body');
+  const summaryBar = document.getElementById('summary-bar');
+
+  if (trades.length === 0) {
+    empty.style.display = 'block';
+    table.style.display = 'none';
+    summaryBar.style.display = 'none';
+    return;
+  }
+
+  empty.style.display = 'none';
+  table.style.display = 'table';
+  summaryBar.style.display = 'grid';
+
+  body.innerHTML = trades.map((t, i) => `
+    <tr>
+      <td style="color:var(--muted)">${i + 1}</td>
+      <td class="${t.dir === 'long' ? 't-dir-long' : 't-dir-short'}">${t.dir === 'long' ? '▲ LONG' : '▼ SHORT'}</td>
+      <td>RM ${t.entry.toLocaleString()}</td>
+      <td>RM ${t.exit.toLocaleString()}</td>
+      <td>${t.lots}</td>
+      <td style="color:${t.tickMove >= 0 ? 'var(--green)' : 'var(--red)'}">${t.tickMove >= 0 ? '+' : ''}${t.tickMove}</td>
+      <td class="${t.net >= 0 ? 't-pnl-pos' : 't-pnl-neg'}">${fmt(t.net)}</td>
+      <td><button class="t-del-btn" onclick="removeTrade(${t.id})">✕</button></td>
+    </tr>
+  `).join('');
+
+  // Summary
+  const wins   = trades.filter(t => t.net > 0).length;
+  const losses = trades.filter(t => t.net < 0).length;
+  const total  = trades.length;
+  const wr     = total > 0 ? Math.round((wins / total) * 100) : 0;
+  const totalNet = trades.reduce((s, t) => s + t.net, 0);
+  const latestCap = trades[trades.length - 1]?.cap || 5000;
+  const totalRoc = latestCap > 0 ? (totalNet / latestCap) * 100 : 0;
+
+  document.getElementById('sum-trades').textContent = total;
+  document.getElementById('sum-wins').textContent = wins;
+  document.getElementById('sum-losses').textContent = losses;
+  document.getElementById('sum-wr').textContent = wr + '%';
+
+  const pnlEl = document.getElementById('sum-pnl');
+  pnlEl.textContent = fmt(totalNet);
+  pnlEl.style.color = totalNet > 0 ? 'var(--green)' : totalNet < 0 ? 'var(--red)' : 'var(--text)';
+
+  const rocEl = document.getElementById('sum-roc');
+  rocEl.textContent = (totalRoc >= 0 ? '+' : '') + totalRoc.toFixed(1) + '%';
+  rocEl.style.color = totalRoc > 0 ? 'var(--green)' : totalRoc < 0 ? 'var(--red)' : 'var(--amber)';
+}
+
+// Init
+liveCalc();
+</script>
+</body>
+</html>
